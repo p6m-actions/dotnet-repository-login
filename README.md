@@ -73,3 +73,40 @@ A GitHub Action that logs in to a .NET repository for NuGet package publishing. 
 - Never commit credentials directly in your workflow files
 - Use least-privilege principles when creating API keys
 - Consider using short-lived tokens when possible
+
+## How the login behaves
+
+- **Clear-text storage.** NuGet can't encrypt a credential on Linux, so the action stores it in clear
+  text (`--store-password-in-clear-text`) in the runner user's NuGet configuration. On a
+  GitHub-hosted runner, that file is discarded with the job's machine. On a self-hosted runner it
+  persists until the next login with the same name replaces it.
+- **Logging in again.** When a source with the same name is already configured, the action updates
+  it to the new URL and credentials instead of failing. That covers a second login in the same job,
+  a self-hosted runner's earlier job, and a source the repository's own `nuget.config` defines.
+- **Empty inputs.** Every input is required. An empty one fails the run before anything is
+  configured, and the error names each missing input.
+- **The password.** It reaches the script as an environment variable, so a quote, `$` or backtick in
+  it is just part of the password. The action registers it as a mask and redacts it from NuGet's
+  output.
+
+## Design
+
+The action's behavior is specified in [docs/design/login.md](docs/design/login.md). Each rule there
+carries a claim that a proof in [proofs/](proofs/) discharges.
+
+## Development
+
+The action's logic lives in [scripts/login.sh](scripts/login.sh); `action.yml` passes its inputs as
+environment variables. Changes follow the chain from the design docs to the proofs:
+
+1. State the behavior in `docs/design/`, with a `<!-- claim: id -->` anchor.
+2. Prove it in `proofs/`, naming the claim with `covers`.
+3. Change the script.
+
+```shell
+prova                  # run the proofs (they use a fake dotnet, so no SDK or feed is needed)
+prova attest           # every claim is evidenced by a proof that passed
+prova specs backfill   # every proof is backed by a claim
+```
+
+CI runs all three on every pull request.
