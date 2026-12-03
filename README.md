@@ -73,3 +73,38 @@ A GitHub Action that logs in to a .NET repository for NuGet package publishing. 
 - Never commit credentials directly in your workflow files
 - Use least-privilege principles when creating API keys
 - Consider using short-lived tokens when possible
+
+## How the login behaves
+
+- **Clear-text storage.** NuGet can't encrypt a credential on Linux, so the action stores it in clear
+  text (`--store-password-in-clear-text`) in the runner user's NuGet configuration. On a
+  GitHub-hosted runner, that file is discarded with the job's machine. On a self-hosted runner it
+  persists until the next login with the same name replaces it.
+- **Logging in again.** When the runner user's configuration already has a source with the same
+  name, the action updates it to the new URL and credentials instead of failing. That covers a
+  second login in the same job and a self-hosted runner's earlier job.
+- **The repository's `nuget.config` is never written.** The action writes only the runner user's
+  NuGet configuration. When the repository's `nuget.config` defines a source with the same name,
+  NuGet keeps that file's URL and uses the credentials the action stored under the name.
+
+## Design
+
+The action's behavior is specified in [docs/design/login.md](docs/design/login.md). Each rule there
+carries a claim that a proof in [proofs/](proofs/) discharges.
+
+## Development
+
+The action's logic lives in [scripts/login.sh](scripts/login.sh); `action.yml` passes its inputs as
+environment variables. Changes follow the chain from the design docs to the proofs:
+
+1. State the behavior in `docs/design/`, with a `<!-- claim: id -->` anchor.
+2. Prove it in `proofs/`, naming the claim with `covers`.
+3. Change the script.
+
+```shell
+prova                  # run the proofs (they use a fake dotnet, so no SDK or feed is needed)
+prova attest           # every claim is evidenced by a proof that passed
+prova specs backfill   # every proof is backed by a claim
+```
+
+CI runs all three on every pull request.
