@@ -38,14 +38,30 @@ echo "Configuring repository: $name"
 # runner user's NuGet.Config, which lives only as long as the job's machine does.
 credentials=(--username "$username" --password "$password" --store-password-in-clear-text)
 
-out=$(dotnet nuget add source "$url" --name "$name" "${credentials[@]}" 2>&1)
+# Every write goes to the runner user's own NuGet.Config, named with --configfile. Left to choose,
+# `dotnet nuget update source` edits whichever file defines the name, which for a source the
+# repository's nuget.config defines is that tracked file in the workspace.
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) user_config="${APPDATA:-}/NuGet/NuGet.Config" ;;
+  *) user_config="$HOME/.nuget/NuGet/NuGet.Config" ;;
+esac
+if [ ! -f "$user_config" ]; then
+  # NuGet creates the file (with nuget.org in it) the first time it reads its settings.
+  dotnet nuget list source > /dev/null 2>&1
+fi
+if [ ! -f "$user_config" ]; then
+  echo "✗ Failed to configure repository: $name (no NuGet user configuration at $user_config)"
+  exit 1
+fi
+
+out=$(dotnet nuget add source "$url" --name "$name" "${credentials[@]}" --configfile "$user_config" 2>&1)
 code=$?
 if [ "$code" -ne 0 ] && grep -q "already been added" <<< "$out"; then
-  # A source by this name is already configured: a second login in the same job, a self-hosted
-  # runner's leftover, or the repository's own nuget.config. Point it at this URL with these
-  # credentials instead of failing.
+  # The runner user's configuration already has a source by this name: a second login in the same
+  # job, or a self-hosted runner's earlier job. Point it at this URL with these credentials.
   echo "A source named $name is already configured; updating it"
-  out=$(dotnet nuget update source "$name" --source "$url" "${credentials[@]}" 2>&1)
+  out=$(dotnet nuget update source "$name" --source "$url" "${credentials[@]}" \
+    --configfile "$user_config" 2>&1)
   code=$?
 fi
 redact "$out"

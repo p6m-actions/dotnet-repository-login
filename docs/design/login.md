@@ -20,9 +20,16 @@ way to store one. The file lives only as long as the job's machine. On a self-ho
 persists, and the next login with the same name replaces it.
 
 <!-- claim: updates-existing-source -->
-When a source with that name is already configured (a second login in the same job, a self-hosted
-runner's earlier job, or the repository's own `nuget.config`), the action updates it to this URL and
-these credentials instead of failing.
+When the runner user's configuration already has a source with that name (a second login in the
+same job, or a self-hosted runner's earlier job), the action updates it to this URL and these
+credentials instead of failing.
+
+<!-- claim: repo-config-untouched -->
+The action writes only the runner user's NuGet configuration, which it has NuGet create when it is
+missing, and never the repository's `nuget.config`, which is a tracked file in the workspace. When
+the repository's `nuget.config` defines a source with the same name, that file's URL is the one
+NuGet uses, because the configuration closest to the project wins, and the credentials the action
+stored under the name apply to it.
 
 ## Inputs and failures
 

@@ -80,14 +80,12 @@ A GitHub Action that logs in to a .NET repository for NuGet package publishing. 
   text (`--store-password-in-clear-text`) in the runner user's NuGet configuration. On a
   GitHub-hosted runner, that file is discarded with the job's machine. On a self-hosted runner it
   persists until the next login with the same name replaces it.
-- **Logging in again.** When a source with the same name is already configured, the action updates
-  it to the new URL and credentials instead of failing. That covers a second login in the same job,
-  a self-hosted runner's earlier job, and a source the repository's own `nuget.config` defines.
-- **Empty inputs.** Every input is required. An empty one fails the run before anything is
-  configured, and the error names each missing input.
-- **The password.** It reaches the script as an environment variable, so a quote, `$` or backtick in
-  it is just part of the password. The action registers it as a mask and redacts it from NuGet's
-  output.
+- **Logging in again.** When the runner user's configuration already has a source with the same
+  name, the action updates it to the new URL and credentials instead of failing. That covers a
+  second login in the same job and a self-hosted runner's earlier job.
+- **The repository's `nuget.config` is never written.** The action writes only the runner user's
+  NuGet configuration. When the repository's `nuget.config` defines a source with the same name,
+  NuGet keeps that file's URL and uses the credentials the action stored under the name.
 
 ## Design
 
