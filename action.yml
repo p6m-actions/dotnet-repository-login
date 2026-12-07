@@ -27,26 +27,18 @@ outputs:
 runs:
   using: "composite"
   steps:
+    # The logic lives in scripts/login.sh (proven in proofs/). Inputs reach it as environment
+    # variables, never pasted into the script, so the password is never part of the script's text.
     - name: Login to .NET repositories
       id: login
       shell: bash
-      run: |
-        set -e
-
-        repo_name="${{ inputs.repository }}"
-        repo_url="${{ inputs.repository-url }}"
-        username="${{ inputs.username }}"
-        password="${{ inputs.password }}"
-
-        echo "Configuring repository: $repo_name"
-
-        # Configure NuGet source
-        dotnet nuget add source "$repo_url" --name "$repo_name" --username "$username" --password "$password" --store-password-in-clear-text
-
-        echo "configured-repository=$repo_name" >> $GITHUB_OUTPUT
-        echo "✓ Successfully configured repository: $repo_name at $repo_url"
       env:
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_REPOSITORY_URL: ${{ inputs.repository-url }}
+        INPUT_USERNAME: ${{ inputs.username }}
+        INPUT_PASSWORD: ${{ inputs.password }}
         DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      run: bash "${GITHUB_ACTION_PATH}/scripts/login.sh"
 
 # Define the branding for the action in the GitHub Marketplace
 branding:
