@@ -86,6 +86,8 @@ A GitHub Action that logs in to a .NET repository for NuGet package publishing. 
 - **The repository's `nuget.config` is never written.** The action writes only the runner user's
   NuGet configuration. When the repository's `nuget.config` defines a source with the same name,
   NuGet keeps that file's URL and uses the credentials the action stored under the name.
+  When the repository's `nuget.config` has `<clear />` under `<packageSources>`, NuGet ignores the
+  sources this action adds, unless that file defines a source with the same name.
 
 ## Design
 
